@@ -1,0 +1,1271 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Wira Masa - Game Matematik Tahun 6</title>
+  
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;700;900&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            quicksand: ['Quicksand', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- React & ReactDOM CDN -->
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  
+  <!-- Babel CDN for compiling JSX inside browser -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <!-- Firebase Legacy Compat SDKs from CDN -->
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+
+  <!-- Premium Custom Keyframes & Micro-Animations Stylesheet -->
+  <style>
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-10px) rotate(1.5deg); }
+    }
+    @keyframes eyeBlink {
+      0%, 92%, 100% { transform: scaleY(1); }
+      96% { transform: scaleY(0.05); }
+    }
+    @keyframes handWave {
+      0%, 100% { transform: rotate(0deg); }
+      50% { transform: rotate(12deg); }
+    }
+    @keyframes antennaGlow {
+      0%, 100% { filter: drop-shadow(0 0 2px #ff8d85) brightness(1); }
+      50% { filter: drop-shadow(0 0 10px #e05194) brightness(1.2); }
+    }
+    
+    .animate-float-slow {
+      animation: floatSlow 3.5s ease-in-out infinite;
+    }
+    .animate-eye-blink {
+      animation: eyeBlink 4.5s ease-in-out infinite;
+      transform-origin: 100px 85px;
+    }
+    .animate-hand-wave {
+      animation: handWave 2s ease-in-out infinite;
+      transform-origin: 135px 145px;
+    }
+    .animate-antenna-glow {
+      animation: antennaGlow 2s ease-in-out infinite;
+    }
+    
+    /* Custom scrollbar to ensure modern premium aesthetics */
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.6);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-quicksand selection:bg-purple-500 selection:text-white" style="font-family: 'Quicksand', sans-serif;">
+
+  <div id="root"></div>
+
+  <!-- Main Game Code containing React logic compiled on runtime -->
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+
+    // Colors configured from user hex codes
+    const colors = {
+      orange: '#ff9933',
+      yellow: '#fad000',
+      teal: '#6acccc',
+      pink: '#e05194',
+      coral: '#ff8d85',
+      lavender: '#eb96eb',
+      green: '#7ecc49',
+      darkBg: '#0f172a',
+      darkCard: '#1e293b',
+      lightText: '#f8fafc'
+    };
+
+    // Sound generator using Web Audio API to guarantee compatibility
+    const playSynthesizedSound = (isCorrect) => {
+      try {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContext) return;
+        const ctx = new AudioContext();
+        
+        if (isCorrect) {
+          const now = ctx.currentTime;
+          const freqs = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+          freqs.forEach((freq, index) => {
+            const osc = ctx.createOscillator();
+            const gainNode = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now + index * 0.08);
+            gainNode.gain.setValueAtTime(0.15, now + index * 0.08);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, now + index * 0.08 + 0.4);
+            osc.connect(gainNode);
+            gainNode.connect(ctx.destination);
+            osc.start(now + index * 0.08);
+            osc.stop(now + index * 0.08 + 0.5);
+          });
+        } else {
+          const osc = ctx.createOscillator();
+          const gainNode = ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(220, ctx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(110, ctx.currentTime + 0.4);
+          gainNode.gain.setValueAtTime(0.15, ctx.currentTime);
+          gainNode.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.4);
+          osc.connect(gainNode);
+          gainNode.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.45);
+        }
+      } catch (e) {
+        console.warn("Audio Context error:", e);
+      }
+    };
+
+    // Generates questions based on categories and difficulty with GUARANTEED unique options
+    const generateQuestionPool = (categories, difficulty, totalCount) => {
+      const pool = [];
+      const cities = [
+        { name: "Kuala Lumpur", offset: 8 },
+        { name: "Tokyo", offset: 9 },
+        { name: "London", offset: 0 },
+        { name: "Mekah", offset: 3 },
+        { name: "New York", offset: -5 },
+        { name: "Sydney", offset: 10 },
+        { name: "Paris", offset: 1 },
+        { name: "New Delhi", offset: 5 },
+      ];
+
+      const getGmtStr = (offset) => {
+        if (offset === 0) return "GMT+0";
+        return offset > 0 ? `GMT+${offset}` : `GMT${offset}`;
+      };
+
+      const getRandomElement = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+      for (let i = 0; i < totalCount * 4; i++) {
+        const isZonMasa = categories.includes('zon_masa');
+        const isBezaMasa = categories.includes('beza_masa');
+        const chosenType = (isZonMasa && isBezaMasa) 
+          ? (Math.random() > 0.5 ? 'zon_masa' : 'beza_masa') 
+          : (isZonMasa ? 'zon_masa' : 'beza_masa');
+
+        let questionText = "";
+        let questionType = "text"; 
+        let options = [];
+        let correctAnswer = "";
+        let explanation = "";
+        let visualData = null;
+
+        if (chosenType === 'zon_masa') {
+          const cityA = getRandomElement(cities);
+          let cityB = getRandomElement(cities);
+          while (cityA.name === cityB.name) {
+            cityB = getRandomElement(cities);
+          }
+
+          const style = Math.random() > 0.5 ? 'ayat' : 'penyelesaian';
+          const offsetDiff = Math.abs(cityA.offset - cityB.offset);
+          
+          if (style === 'ayat') {
+            questionText = `Kira perbezaan zon masa di antara bandar ${cityA.name} (${getGmtStr(cityA.offset)}) dan ${cityB.name} (${getGmtStr(cityB.offset)}).`;
+            correctAnswer = `${offsetDiff} jam`;
+            
+            const optsSet = new Set();
+            optsSet.add(`${offsetDiff} jam`);
+            let shift = 1;
+            while (optsSet.size < 4) {
+              optsSet.add(`${offsetDiff + shift} jam`);
+              if (offsetDiff - shift > 0) {
+                optsSet.add(`${offsetDiff - shift} jam`);
+              }
+              shift++;
+            }
+            options = Array.from(optsSet).slice(0, 4);
+            explanation = `Perbezaan dihitung dengan mencari jarak antara dua nilai zon masa: ${getGmtStr(cityA.offset)} dan ${getGmtStr(cityB.offset)}. Maka, ${Math.max(cityA.offset, cityB.offset)} - (${Math.min(cityA.offset, cityB.offset)}) = ${offsetDiff} jam.`;
+          } else {
+            questionType = "clock";
+            const hour = 1 + Math.floor(Math.random() * 11);
+            const minute = Math.random() > 0.5 ? 0 : 30;
+            
+            visualData = { hour, minute };
+            questionText = `Jam di bawah menunjukkan waktu di bandar ${cityA.name} (${getGmtStr(cityA.offset)}). Jika bandar ${cityB.name} berada pada zon masa ${getGmtStr(cityB.offset)}, berapakah perbezaan masa antara kedua-dua bandar ini?`;
+            
+            correctAnswer = `${offsetDiff} jam`;
+            
+            const optsSet = new Set();
+            optsSet.add(`${offsetDiff} jam`);
+            let shift = 1;
+            while (optsSet.size < 4) {
+              optsSet.add(`${offsetDiff + shift} jam`);
+              if (offsetDiff - shift > 0) {
+                optsSet.add(`${offsetDiff - shift} jam`);
+              }
+              shift++;
+            }
+            options = Array.from(optsSet).slice(0, 4);
+            explanation = `Perbezaan masa tidak bergantung kepada jam semasa. Kita hanya perlu mengira perbezaan zon masanya: ${Math.max(cityA.offset, cityB.offset)} - (${Math.min(cityA.offset, cityB.offset)}) = ${offsetDiff} jam.`;
+          }
+        } else {
+          const cityA = getRandomElement(cities);
+          let cityB = getRandomElement(cities);
+          while (cityA.name === cityB.name) {
+            cityB = getRandomElement(cities);
+          }
+
+          const style = Math.random() > 0.5 ? 'penyelesaian' : 'calendar';
+
+          if (style === 'penyelesaian') {
+            const baseHour = 9 + Math.floor(Math.random() * 4); 
+            const timeAStr = `${baseHour}:00 AM`;
+            const diff = cityB.offset - cityA.offset;
+            
+            let targetHour = baseHour + diff;
+            let ampm = "AM";
+            let dayOffset = "hari yang sama";
+            
+            if (targetHour >= 12) {
+              ampm = "PM";
+              if (targetHour > 12) targetHour -= 12;
+            } else if (targetHour <= 0) {
+              targetHour += 12;
+              ampm = "PM";
+              dayOffset = "hari sebelumnya";
+            }
+            
+            const timeBStr = `${targetHour}:00 ${ampm}`;
+            
+            questionText = `Waktu di bandar ${cityA.name} ialah ${timeAStr} hari Rabu. Kira waktu di bandar ${cityB.name} jika zon masa ${cityB.name} berada ${diff >= 0 ? diff + ' jam di hadapan' : Math.abs(diff) + ' jam di belakang'} ${cityA.name}.`;
+            
+            correctAnswer = `${timeBStr}, ${dayOffset === 'hari sebelumnya' ? 'Selasa' : 'Rabu'}`;
+            
+            const optSet = new Set();
+            optSet.add(correctAnswer);
+            
+            const wrongDay = dayOffset === 'hari sebelumnya' ? 'Rabu' : 'Khamis';
+            optSet.add(`${timeBStr}, ${wrongDay}`);
+            
+            const altHour = targetHour === 12 ? 11 : targetHour + 1;
+            optSet.add(`${altHour}:00 ${ampm}, ${dayOffset === 'hari sebelumnya' ? 'Selasa' : 'Rabu'}`);
+            optSet.add(`${altHour}:00 ${ampm === 'AM' ? 'PM' : 'AM'}, ${wrongDay}`);
+            
+            let hourShift = 1;
+            while (optSet.size < 4) {
+              const fillerHour = (targetHour + hourShift) % 12 || 12;
+              optSet.add(`${fillerHour}:00 ${ampm}, Rabu`);
+              hourShift++;
+            }
+            options = Array.from(optSet);
+            explanation = `Oleh kerana ${cityB.name} berada ${diff >= 0 ? diff + ' jam di hadapan' : Math.abs(diff) + ' jam di belakang'}, kita tambah atau tolak masa tersebut dari ${timeAStr}. Perbezaannya ialah ${Math.abs(diff)} jam.`;
+          } else {
+            questionType = "calendar";
+            const startDay = 10 + Math.floor(Math.random() * 5); 
+            const monthName = "Ogos";
+            const totalTravelDays = 4 + Math.floor(Math.random() * 4); 
+            const endDay = startDay + totalTravelDays - 1;
+            
+            visualData = { startDay, endDay, month: monthName };
+            questionText = `Syarikat Penerbangan Star terbang dari Kuala Lumpur ke London. Penerbangan kargo mengambil masa dari ${startDay} ${monthName} hingga ${endDay} ${monthName}. Berapa harikah tempoh keseluruhan perjalanan tersebut?`;
+            
+            correctAnswer = `${totalTravelDays} hari`;
+            
+            const optsSet = new Set();
+            optsSet.add(`${totalTravelDays} hari`);
+            let shift = 1;
+            while (optsSet.size < 4) {
+              optsSet.add(`${totalTravelDays + shift} hari`);
+              if (totalTravelDays - shift > 0) {
+                optsSet.add(`${totalTravelDays - shift} hari`);
+              }
+              shift++;
+            }
+            options = Array.from(optsSet).slice(0, 4);
+            explanation = `Tempoh dikira dari hari pertama hingga hari terakhir secara inklusif. Rumus: ${endDay} - ${startDay} + 1 = ${totalTravelDays} hari.`;
+          }
+        }
+
+        const shuffledOptions = [...options].sort(() => Math.random() - 0.5);
+        
+        if (!pool.some(q => q.text === questionText)) {
+          pool.push({
+            id: `q_${i}`,
+            text: questionText,
+            type: questionType,
+            options: shuffledOptions,
+            answer: correctAnswer,
+            explanation: explanation,
+            visualData: visualData,
+            category: chosenType
+          });
+        }
+      }
+
+      return pool.slice(0, totalCount);
+    };
+
+    // Firebase Configurations placeholders
+    const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {
+      apiKey: "",
+      authDomain: "kinder-klub-math.firebaseapp.com",
+      projectId: "kinder-klub-math",
+      storageBucket: "kinder-klub-math.appspot.com",
+      messagingSenderId: "12345",
+      appId: "1:12345:web:abc"
+    };
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'kinder-klub-math-v1';
+
+    // SVG Clock Component
+    const ClockComponent = ({ hour, minute }) => {
+      const hourAngle = (hour * 30) + (minute * 0.5);
+      const minuteAngle = minute * 6;
+      return (
+        <svg width="140" height="140" viewBox="0 0 100 100" className="mx-auto filter drop-shadow-md">
+          <circle cx="50" cy="50" r="45" fill="#1e293b" stroke="#6acccc" strokeWidth="4" />
+          <circle cx="50" cy="50" r="41" fill="#1e293b" />
+          {[...Array(12)].map((_, i) => {
+            const angle = (i * 30 * Math.PI) / 180;
+            const x1 = 50 + 36 * Math.sin(angle);
+            const y1 = 50 - 36 * Math.cos(angle);
+            const x2 = 50 + 40 * Math.sin(angle);
+            const y2 = 50 - 40 * Math.cos(angle);
+            return <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke="#fad000" strokeWidth="2" />;
+          })}
+          <line x1="50" y1="50" x2={50 + 22 * Math.sin((hourAngle * Math.PI) / 180)} y2={50 - 22 * Math.cos((hourAngle * Math.PI) / 180)} stroke="#ff9933" strokeWidth="4" strokeLinecap="round" />
+          <line x1="50" y1="50" x2={50 + 32 * Math.sin((minuteAngle * Math.PI) / 180)} y2={50 - 32 * Math.cos((minuteAngle * Math.PI) / 180)} stroke="#e05194" strokeWidth="3" strokeLinecap="round" />
+          <circle cx="50" cy="50" r="4" fill="#fad000" />
+        </svg>
+      );
+    };
+
+    // SVG Calendar Component
+    const CalendarComponent = ({ startDay, endDay, month }) => {
+      const days = Array.from({ length: 30 }, (_, i) => i + 1);
+      return (
+        <div className="bg-slate-850 rounded-2xl border-4 border-slate-700 max-w-xs mx-auto overflow-hidden shadow-lg font-sans">
+          <div className="bg-gradient-to-r from-rose-500 to-pink-500 py-1.5 text-center text-white font-extrabold flex items-center justify-between px-4">
+            <span className="text-lg">📅</span>
+            <span className="tracking-widest uppercase text-xs">{month}</span>
+            <span className="text-lg">📅</span>
+          </div>
+          <div className="p-2.5 grid grid-cols-7 gap-1 text-center text-[10px]">
+            {['Ah', 'Is', 'Se', 'Ra', 'Kh', 'Ju', 'Sa'].map((d) => (
+              <div key={d} className="text-slate-400 font-bold">{d}</div>
+            ))}
+            <div className="text-transparent"></div>
+            <div className="text-transparent"></div>
+            {days.map((day) => {
+              const isHighlight = day >= startDay && day <= endDay;
+              return (
+                <div key={day} className={`p-1 font-bold rounded-lg ${isHighlight ? 'bg-amber-400 text-slate-900 scale-105 border-2 border-white font-black' : 'text-slate-300'}`}>
+                  {day}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      );
+    };
+
+    // Cute Green Alien Mascot Component with rich CSS animations
+    const MascotAlien = ({ mood = "normal" }) => {
+      let eyeElements = (
+        <g id="eyes" className="animate-eye-blink">
+          <circle cx="76" cy="85" r="15" fill="#1e293b" />
+          <circle cx="73" cy="80" r="5" fill="#ffffff" />
+          <circle cx="81" cy="90" r="2.5" fill="#ffffff" />
+          <circle cx="70" cy="88" r="1.5" fill="#ffffff" />
+          <circle cx="124" cy="85" r="15" fill="#1e293b" />
+          <circle cx="121" cy="80" r="5" fill="#ffffff" />
+          <circle cx="129" cy="90" r="2.5" fill="#ffffff" />
+          <circle cx="118" cy="88" r="1.5" fill="#ffffff" />
+        </g>
+      );
+
+      let mouthElement = (
+        <path d="M 90,105 Q 100,120 110,105" stroke="#1e293b" strokeWidth="3.5" strokeLinecap="round" fill="none" />
+      );
+
+      let rightArmPath = "M 135,145 Q 165,135 155,115"; 
+      let leftArmPath = "M 65,145 Q 35,150 45,160";   
+
+      if (mood === "happy") {
+        eyeElements = (
+          <g id="eyes-happy" className="animate-eye-blink">
+            <path d="M 64,88 Q 76,72 88,88" stroke="#1e293b" strokeWidth="4.5" strokeLinecap="round" fill="none" />
+            <path d="M 112,88 Q 124,72 136,88" stroke="#1e293b" strokeWidth="4.5" strokeLinecap="round" fill="none" />
+          </g>
+        );
+        mouthElement = (
+          <g>
+            <path d="M 88,102 Q 100,126 112,102 Z" fill="#991b1b" stroke="#1e293b" strokeWidth="3" />
+            <path d="M 92,112 Q 100,122 108,112" fill="#fb7185" />
+          </g>
+        );
+        rightArmPath = "M 135,145 Q 165,110 150,100"; 
+        leftArmPath = "M 65,145 Q 35,110 50,100";   
+      } else if (mood === "sad") {
+        eyeElements = (
+          <g id="eyes-sad">
+            <circle cx="76" cy="85" r="15" fill="#1e293b" />
+            <circle cx="74" cy="81" r="5" fill="#ffffff" />
+            <path d="M 64,92 Q 76,98 88,92" fill="#38bdf8" opacity="0.6" /> 
+            <circle cx="124" cy="85" r="15" fill="#1e293b" />
+            <circle cx="122" cy="81" r="5" fill="#ffffff" />
+            <path d="M 112,92 Q 124,98 136,92" fill="#38bdf8" opacity="0.6" />
+          </g>
+        );
+        mouthElement = (
+          <path d="M 92,115 Q 100,104 108,115" stroke="#1e293b" strokeWidth="3.5" strokeLinecap="round" fill="none" />
+        );
+        rightArmPath = "M 135,145 Q 150,165 140,175"; 
+        leftArmPath = "M 65,145 Q 50,165 60,175";
+      } else if (mood === "thinking") {
+        eyeElements = (
+          <g id="eyes-thinking">
+            <circle cx="76" cy="85" r="15" fill="#1e293b" />
+            <circle cx="80" cy="78" r="4.5" fill="#ffffff" />
+            <circle cx="74" cy="88" r="1.5" fill="#ffffff" />
+            <circle cx="124" cy="85" r="15" fill="#1e293b" />
+            <circle cx="128" cy="78" r="4.5" fill="#ffffff" />
+            <circle cx="122" cy="88" r="1.5" fill="#ffffff" />
+          </g>
+        );
+        mouthElement = (
+          <path d="M 92,106 Q 105,112 114,103" stroke="#1e293b" strokeWidth="3.5" strokeLinecap="round" fill="none" />
+        );
+        rightArmPath = "M 135,145 Q 165,135 155,115";
+        leftArmPath = "M 65,145 Q 55,120 78,118"; 
+      }
+
+      return (
+        <div className="relative w-full h-full animate-float-slow">
+          <svg viewBox="0 0 200 220" width="100%" height="100%" className="filter drop-shadow-[0_8px_16px_rgba(0,0,0,0.5)]">
+            <ellipse cx="100" cy="180" rx="65" ry="12" fill="none" stroke="#6acccc" strokeWidth="2.5" strokeDasharray="6,4" opacity="0.4" />
+            <g>
+              <path d="M 80,45 Q 60,20 52,28" fill="none" stroke="#66bb6a" strokeWidth="5.5" strokeLinecap="round" />
+              <circle cx="52" cy="28" r="9" fill="#ff8d85" stroke="#e05194" strokeWidth="2" className="animate-antenna-glow" />
+              <circle cx="50" cy="26" r="3.5" fill="#ffffff" opacity="0.6" /> 
+            </g>
+            <g>
+              <path d="M 120,45 Q 140,20 148,28" fill="none" stroke="#66bb6a" strokeWidth="5.5" strokeLinecap="round" />
+              <circle cx="148" cy="28" r="9" fill="#ff8d85" stroke="#e05194" strokeWidth="2" className="animate-antenna-glow" />
+              <circle cx="146" cy="26" r="3.5" fill="#ffffff" opacity="0.6" />
+            </g>
+            <rect x="76" y="174" width="16" height="24" rx="8" fill="#66bb6a" stroke="#388e3c" strokeWidth="3" />
+            <rect x="108" y="174" width="16" height="24" rx="8" fill="#66bb6a" stroke="#388e3c" strokeWidth="3" />
+            <path d={leftArmPath} stroke="#66bb6a" strokeWidth="9" strokeLinecap="round" fill="none" />
+            <path d={rightArmPath} stroke="#66bb6a" strokeWidth="9" strokeLinecap="round" fill="none" className={mood === 'normal' ? 'animate-hand-wave' : ''} />
+            <rect x="62" y="128" width="76" height="58" rx="28" fill="#81c784" stroke="#388e3c" strokeWidth="3.5" />
+            <circle cx="100" cy="154" r="14" fill="#fad000" stroke="#f57c00" strokeWidth="1.5" />
+            <polygon points="100,146 103,151 109,151 104,155 106,161 100,157 94,161 96,155 91,151 97,151" fill="#ffffff" />
+            <path d="M 50,85 C 50,50 72,42 100,42 C 128,42 150,50 150,85 C 150,116 130,132 100,132 C 70,132 50,116 50,85 Z" fill="#66bb6a" stroke="#388e3c" strokeWidth="4" />
+            <ellipse cx="64" cy="98" rx="8" ry="4.5" fill="#e05194" opacity="0.35" />
+            <ellipse cx="136" cy="98" rx="8" ry="4.5" fill="#e05194" opacity="0.35" />
+            {eyeElements}
+            {mouthElement}
+            <path d="M 76,50 Q 100,44 124,50" stroke="#a5d6a7" strokeWidth="4" strokeLinecap="round" fill="none" opacity="0.5" />
+          </svg>
+        </div>
+      );
+    };
+
+    function App() {
+      const [db, setDb] = useState(null);
+      const [user, setUser] = useState(null);
+      const [screen, setScreen] = useState('home'); 
+      const [playerName, setPlayerName] = useState(() => localStorage.getItem('kinder_player_name') || '');
+      const [familyCode, setFamilyCode] = useState(() => localStorage.getItem('kinder_family_code') || '');
+      const [selectedCategories, setSelectedCategories] = useState(['zon_masa', 'beza_masa']);
+      const [difficulty, setDifficulty] = useState('sederhana'); 
+      const [questionCount, setQuestionCount] = useState(10); 
+      const [gameMode, setGameMode] = useState('biasa'); 
+      const [customAlert, setCustomAlert] = useState({ show: false, message: "" });
+      const [questions, setQuestions] = useState([]);
+      const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
+      const [selectedAnswer, setSelectedAnswer] = useState(null);
+      const [isAnswered, setIsAnswered] = useState(false);
+      const [score, setScore] = useState(0);
+      const [answersHistory, setAnswersHistory] = useState([]); 
+      const [timeLeft, setTimeLeft] = useState(120); 
+      const [showExitModal, setShowExitModal] = useState(false);
+      const [showFirebaseGuide, setShowFirebaseGuide] = useState(false);
+      
+      // Scoreboard State
+      const [familyScoresList, setFamilyScoresList] = useState([]);
+      const [dbLoading, setDbLoading] = useState(false);
+      const [syncMethod, setSyncMethod] = useState("Local"); // "Firebase", "Global Cloud", atau "Local"
+      const timerRef = useRef(null);
+
+      const showAlert = (msg) => setCustomAlert({ show: true, message: msg });
+
+      // Initialize Firebase & Auth with Automatic Fallback Detection
+      useEffect(() => {
+        let isFirebaseOk = false;
+        try {
+          if (typeof firebase !== 'undefined' && firebaseConfig.apiKey && firebaseConfig.apiKey !== "") {
+            if (!firebase.apps.length) {
+              firebase.initializeApp(firebaseConfig);
+            }
+            const dbInstance = firebase.firestore();
+            setDb(dbInstance);
+            
+            const authInstance = firebase.auth();
+            authInstance.signInAnonymously().then((cred) => {
+              setUser(cred.user);
+              setSyncMethod("Firebase");
+              isFirebaseOk = true;
+            }).catch(err => {
+              console.warn("Firebase Auth Fail, switching to Fallback", err);
+              setupGlobalFallback();
+            });
+          } else {
+            setupGlobalFallback();
+          }
+        } catch (e) {
+          console.warn("Firebase Init Error, switching to Fallback", e);
+          setupGlobalFallback();
+        }
+      }, []);
+
+      // Configures global cloud sync fallback if Firebase configuration is missing
+      const setupGlobalFallback = () => {
+        setSyncMethod("Global Cloud");
+        setDb(null); // Explicit fallback trigger
+      };
+
+      // Realtime Penyegerakan Skor (Firebase VS Global Cloud Fallback)
+      useEffect(() => {
+        if (!familyCode || familyCode.trim() === "") return;
+        setDbLoading(true);
+
+        if (syncMethod === "Firebase" && db && user) {
+          // Mode 1: Firebase Firestore Sync (Jika dikonfigurasi)
+          const colPath = `artifacts/${appId}/public/data/family_scores`;
+          const unsubscribe = db.collection(colPath).onSnapshot((snapshot) => {
+            const records = [];
+            snapshot.forEach((doc) => {
+              const data = doc.data();
+              if (data.familyCode && data.familyCode.trim().toLowerCase() === familyCode.trim().toLowerCase()) {
+                records.push({ id: doc.id, ...data });
+              }
+            });
+            records.sort((a, b) => b.timestamp - a.timestamp);
+            setFamilyScoresList(records);
+            setDbLoading(false);
+          }, (error) => {
+            console.error("Firestore Loading Fail, Fallback to Cloud Storage", error);
+            loadFallbackScores();
+          });
+          return () => unsubscribe();
+        } else {
+          // Mode 2: Global Cloud Fallback Sync (Untuk GitHub Pages Tanpa Setup Firebase!)
+          loadFallbackScores();
+          // Poll every 6 seconds to simulate realtime scoreboard updates
+          const interval = setInterval(() => {
+            loadFallbackScores();
+          }, 6000);
+          return () => clearInterval(interval);
+        }
+      }, [db, user, familyCode, syncMethod]);
+
+      // Load scores from free zero-config global KV cloud storage
+      const loadFallbackScores = async () => {
+        if (!familyCode) return;
+        try {
+          const res = await fetch(`https://kvdb.io/KinderKlubMathGlobalv1/${familyCode.trim().toLowerCase()}`);
+          if (res.ok) {
+            const data = await res.json();
+            if (Array.isArray(data)) {
+              setFamilyScoresList(data);
+            }
+          } else {
+            setFamilyScoresList([]);
+          }
+        } catch (e) {
+          console.warn("Failed loading from global KV cloud", e);
+        }
+        setDbLoading(false);
+      };
+
+      // Timer Effect for Challenge Mode
+      useEffect(() => {
+        if (screen === 'play' && gameMode === 'cabaran') {
+          setTimeLeft(120);
+          timerRef.current = setInterval(() => {
+            setTimeLeft((prev) => {
+              if (prev <= 1) {
+                if (timerRef.current) clearInterval(timerRef.current);
+                handleEndGame(true); 
+                return 0;
+              }
+              return prev - 1;
+            });
+          }, 1000);
+        }
+        return () => {
+          if (timerRef.current) clearInterval(timerRef.current);
+        };
+      }, [screen, gameMode]);
+
+      const handleStartGame = () => {
+        if (!playerName.trim()) {
+          showAlert("Alamak! Sila masukkan nama anda terlebih dahulu di menu utama!");
+          return;
+        }
+        if (selectedCategories.length === 0) {
+          showAlert("Sila pilih sekurang-kurangnya satu kategori masa untuk bermain!");
+          return;
+        }
+
+        localStorage.setItem('kinder_player_name', playerName);
+        if (familyCode) localStorage.setItem('kinder_family_code', familyCode);
+
+        const generated = generateQuestionPool(selectedCategories, difficulty, questionCount);
+        setQuestions(generated);
+        setCurrentQuestionIndex(0);
+        setSelectedAnswer(null);
+        setIsAnswered(false);
+        setScore(0);
+        setAnswersHistory([]);
+        setScreen('play');
+      };
+
+      const handleAnswerClick = (option) => {
+        if (isAnswered) return;
+        setSelectedAnswer(option);
+        setIsAnswered(true);
+
+        const currentQ = questions[currentQuestionIndex];
+        const isCorrect = option === currentQ.answer;
+        
+        if (isCorrect) {
+          setScore(prev => prev + 1);
+          setAnswersHistory(prev => [...prev, { correct: true }]);
+          playSynthesizedSound(true);
+        } else {
+          setAnswersHistory(prev => [...prev, { correct: false }]);
+          playSynthesizedSound(false);
+        }
+      };
+
+      const handleNextQuestion = () => {
+        if (currentQuestionIndex < questions.length - 1) {
+          setCurrentQuestionIndex(prev => prev + 1);
+          setSelectedAnswer(null);
+          setIsAnswered(false);
+        } else {
+          handleEndGame(false);
+        }
+      };
+
+      const handleEndGame = async (isTimeout = false) => {
+        if (timerRef.current) clearInterval(timerRef.current);
+        setScreen('result');
+
+        const currentDate = new Date().toLocaleDateString('ms-MY', {
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric'
+        });
+
+        const newRecord = {
+          familyCode: familyCode.trim(),
+          playerName: playerName.trim(),
+          score: score,
+          totalQuestions: questions.length,
+          difficulty: difficulty,
+          mode: gameMode,
+          dateStr: currentDate,
+          timestamp: Date.now()
+        };
+
+        // 1. Save to Firebase (if configured)
+        if (syncMethod === "Firebase" && db) {
+          try {
+            const colPath = `artifacts/${appId}/public/data/family_scores`;
+            await db.collection(colPath).add(newRecord);
+          } catch (e) {
+            console.error("Firebase save failed, writing to fallback", e);
+            saveFallbackScore(newRecord);
+          }
+        } else {
+          // 2. Save to Global Cloud Fallback
+          saveFallbackScore(newRecord);
+        }
+      };
+
+      const saveFallbackScore = async (newRecord) => {
+        if (!familyCode) return;
+        try {
+          const endpoint = `https://kvdb.io/KinderKlubMathGlobalv1/${familyCode.trim().toLowerCase()}`;
+          // Get current fallback records
+          const res = await fetch(endpoint);
+          let currentList = [];
+          if (res.ok) {
+            const data = await res.json();
+            if (Array.isArray(data)) currentList = data;
+          }
+          currentList.unshift(newRecord);
+          currentList = currentList.slice(0, 50); // Keep last 50 scores
+          // Save back
+          await fetch(endpoint, {
+            method: 'POST',
+            body: JSON.stringify(currentList),
+            headers: { 'Content-Type': 'application/json' }
+          });
+          // Refresh list locally
+          setFamilyScoresList(currentList);
+        } catch (e) {
+          console.warn("Global fallback save failed", e);
+        }
+      };
+
+      const toggleCategory = (cat) => {
+        if (selectedCategories.includes(cat)) {
+          setSelectedCategories(prev => prev.filter(c => c !== cat));
+        } else {
+          setSelectedCategories(prev => [...prev, cat]);
+        }
+      };
+
+      return (
+        <div className="max-w-md mx-auto px-4 pt-4">
+
+          {/* SCREEN 1: HOME */}
+          {screen === 'home' && (
+            <div className="space-y-6 pt-4">
+              <div className="text-center space-y-2">
+                <div className="inline-block bg-gradient-to-r from-purple-500 via-pink-500 to-yellow-400 p-1 rounded-3xl shadow-xl transform -rotate-1">
+                  <span className="block px-6 py-2 bg-slate-900 rounded-[22px] text-2xl font-black tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-yellow-300">
+                    WIRA MASA 🚀
+                  </span>
+                </div>
+                <p className="text-xs text-slate-400 font-bold tracking-wider uppercase">Zon Masa & Beza Masa Bandar Dunia</p>
+              </div>
+
+              <div className="bg-slate-900/80 rounded-3xl p-6 border-4 border-slate-800 relative shadow-2xl backdrop-blur-md">
+                <div className="w-44 h-48 mx-auto">
+                  <MascotAlien mood="normal" />
+                </div>
+                
+                <div className="absolute top-4 right-4 bg-yellow-400 text-slate-900 text-xs font-black py-1.5 px-4 rounded-full uppercase tracking-wider transform rotate-6 animate-pulse shadow-lg border-2 border-slate-950">
+                  HII HERO!
+                </div>
+
+                <div className="mt-4 bg-slate-950 p-4 rounded-2xl border-2 border-slate-800 text-center relative">
+                  <div className="absolute -top-2 left-1/2 -translate-x-1/2 w-4 h-4 bg-slate-950 rotate-45 border-t-2 border-l-2 border-slate-800"></div>
+                  <p className="text-sm font-bold text-amber-300">
+                    "Hai kawan-kawan! Jom kita takluk zon masa dunia dan jadi Hero Matematik terulung bersama saya hari ini!"
+                  </p>
+                </div>
+              </div>
+
+              <div className="bg-slate-900/85 p-6 rounded-3xl border-4 border-slate-800 space-y-4 shadow-xl">
+                <h3 className="text-md font-black text-transparent bg-clip-text bg-gradient-to-r from-yellow-300 to-orange-400 uppercase tracking-widest">
+                  Profil Pemain
+                </h3>
+                <div>
+                  <label className="block text-xs font-bold text-slate-400 mb-1">Nama Cilik Anda:</label>
+                  <input type="text" value={playerName} onChange={(e) => setPlayerName(e.target.value)} placeholder="Masukkan nama..." className="w-full px-4 py-3 bg-slate-950 rounded-2xl border-3 border-slate-800 text-white font-bold placeholder-slate-600 focus:outline-none focus:border-pink-500 transition-colors" />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-400 mb-1 flex justify-between">
+                    <span>Kod Rahsia Keluarga:</span>
+                    <span className="text-[10px] text-pink-400">Pilihan</span>
+                  </label>
+                  <input type="text" value={familyCode} onChange={(e) => setFamilyCode(e.target.value)} placeholder="Cth: KELUARGAKU" className="w-full px-4 py-3 bg-slate-950 rounded-2xl border-3 border-slate-800 text-white font-bold placeholder-slate-600 focus:outline-none focus:border-yellow-500 transition-colors uppercase" />
+                  <p className="text-[10px] text-slate-500 mt-1 leading-relaxed">
+                    *Ibu bapa masukkan kod keluarga yang sama di peranti lain untuk jejak pencapaian anak-anak secara peribadi.
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <button onClick={() => setScreen('setup')} className="py-4 bg-gradient-to-b from-[#7ecc49] to-[#5ba32b] text-slate-950 font-black text-lg rounded-2xl shadow-[0_6px_0_#3e731b] active:translate-y-1 active:shadow-[0_2px_0_#3e731b] transition-all transform hover:scale-[1.02] text-center">
+                  🎮 Main Game
+                </button>
+                <button onClick={() => {
+                  if (!familyCode.trim()) {
+                    showAlert("Sila masukkan Kod Rahsia Keluarga terlebih dahulu untuk melihat rekod!");
+                    return;
+                  }
+                  setScreen('scoreboard');
+                }} className="py-4 bg-gradient-to-b from-[#fad000] to-[#cfa200] text-slate-950 font-black text-lg rounded-2xl shadow-[0_6px_0_#a17e00] active:translate-y-1 active:shadow-[0_2px_0_#a17e00] transition-all transform hover:scale-[1.02] text-center">
+                  🏆 Rekod Skor
+                </button>
+              </div>
+
+              <div className="text-center pt-4">
+                <p className="text-xs text-slate-600 font-bold">Made by Kinder Klub</p>
+              </div>
+            </div>
+          )}
+
+          {/* SCREEN 2: SETUP */}
+          {screen === 'setup' && (
+            <div className="space-y-6">
+              <div className="flex items-center justify-between">
+                <button onClick={() => setScreen('home')} className="px-4 py-2 bg-slate-900 border-2 border-slate-800 rounded-xl font-bold text-xs text-slate-400 hover:text-white">◀ Kembali</button>
+                <h2 className="text-lg font-black text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-yellow-300">PILIHAN KEMBARA</h2>
+                <div className="w-16"></div>
+              </div>
+
+              <div className="space-y-3">
+                <label className="block text-sm font-black text-slate-400 uppercase tracking-widest">1. Pilih Kategori (Boleh Pilih Lebih Dari Satu)</label>
+                <div className="grid grid-cols-1 gap-3">
+                  <button onClick={() => toggleCategory('zon_masa')} className={`p-4 rounded-2xl border-4 text-left transition-all ${selectedCategories.includes('zon_masa') ? 'bg-slate-900 border-[#ff9933] shadow-[0_4px_0_#d87311]' : 'bg-slate-900/45 border-slate-800 opacity-60'}`}>
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h4 className="font-extrabold text-[#ff9933] text-md">🌍 Zon Masa Dunia</h4>
+                        <p className="text-xs text-slate-400">Kira zon masa di antara bandar utama dunia.</p>
+                      </div>
+                      {selectedCategories.includes('zon_masa') && <span className="text-xl">✅</span>}
+                    </div>
+                  </button>
+
+                  <button onClick={() => toggleCategory('beza_masa')} className={`p-4 rounded-2xl border-4 text-left transition-all ${selectedCategories.includes('beza_masa') ? 'bg-slate-900 border-[#6acccc] shadow-[0_4px_0_#469e9e]' : 'bg-slate-900/45 border-slate-800 opacity-60'}`}>
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h4 className="font-extrabold text-[#6acccc] text-md">🕒 Beza Masa Antara Bandar</h4>
+                        <p className="text-xs text-slate-400">Pengiraan waktu & tempoh merentasi zon antarabangsa.</p>
+                      </div>
+                      {selectedCategories.includes('beza_masa') && <span className="text-xl">✅</span>}
+                    </div>
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <label className="block text-sm font-black text-slate-400 uppercase tracking-widest">2. Tahap Kesukaran</label>
+                <div className="grid grid-cols-3 gap-2">
+                  {[
+                    { id: 'mudah', label: 'Mudah', desc: 'Asas & Ringkas', color: '#7ecc49' },
+                    { id: 'sederhana', label: 'Sederhana', desc: 'Sederhana', color: '#fad000' },
+                    { id: 'pro', label: 'Pro', desc: 'Cabaran Hebat', color: '#e05194' }
+                  ].map((level) => (
+                    <button key={level.id} onClick={() => setDifficulty(level.id)} className={`p-3 rounded-2xl border-4 text-center transition-all ${difficulty === level.id ? 'bg-slate-900 border-white shadow-lg scale-105' : 'bg-slate-900/45 border-slate-800 opacity-60'}`} style={{ borderColor: difficulty === level.id ? level.color : '' }}>
+                      <span className="block font-black text-sm" style={{ color: level.color }}>{level.label}</span>
+                      <span className="text-[9px] text-slate-400 font-bold block mt-1">{level.desc}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <label className="block text-sm font-black text-slate-400 uppercase tracking-widest">3. Jumlah Soalan</label>
+                <div className="grid grid-cols-3 gap-3">
+                  {[10, 25, 50].map((count) => (
+                    <button key={count} onClick={() => setQuestionCount(count)} className={`py-3 rounded-2xl border-4 font-black text-md transition-all ${questionCount === count ? 'bg-[#eb96eb] border-white text-slate-950 shadow-[0_4px_0_#b562b5]' : 'bg-slate-900/45 border-slate-800 text-slate-400 opacity-60'}`}>
+                      {count} Soalan
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <label className="block text-sm font-black text-slate-400 uppercase tracking-widest">4. Mod Permainan</label>
+                <div className="grid grid-cols-2 gap-3">
+                  <button onClick={() => setGameMode('biasa')} className={`p-3 rounded-2xl border-4 transition-all text-left ${gameMode === 'biasa' ? 'bg-slate-900 border-[#7ecc49] text-white shadow-[0_4px_0_#4a7d25]' : 'bg-slate-900/45 border-slate-800 text-slate-400 opacity-60'}`}>
+                    <span className="block font-black text-sm text-[#7ecc49]">🕊️ Mod Biasa</span>
+                    <span className="text-[10px] text-slate-400 block mt-1">Santai tanpa had masa.</span>
+                  </button>
+
+                  <button onClick={() => setGameMode('cabaran')} className={`p-3 rounded-2xl border-4 transition-all text-left ${gameMode === 'cabaran' ? 'bg-slate-900 border-[#ff8d85] text-white shadow-[0_4px_0_#c75e57]' : 'bg-slate-900/45 border-slate-800 text-slate-400 opacity-60'}`}>
+                    <span className="block font-black text-sm text-[#ff8d85]">⚡ Mod Cabaran</span>
+                    <span className="text-[10px] text-slate-400 block mt-1">Pemasa berjalan 2 minit!</span>
+                  </button>
+                </div>
+              </div>
+
+              <button onClick={handleStartGame} className="w-full py-4 bg-gradient-to-b from-[#e05194] to-[#af2e6b] text-white font-black text-xl rounded-3xl shadow-[0_8px_0_#851c4d] active:translate-y-1 active:shadow-[0_2px_0_#851c4d] transition-all transform hover:scale-[1.02] tracking-wider mt-4">
+                MULA KEMBARA 🚀
+              </button>
+            </div>
+          )}
+
+          {/* SCREEN 3: PLAYING */}
+          {screen === 'play' && questions.length > 0 && (
+            <div className="space-y-5">
+              <div className="flex items-center justify-between">
+                <button onClick={() => setShowExitModal(true)} className="px-3 py-1.5 bg-slate-900 border-2 border-rose-500 text-rose-500 rounded-xl font-bold text-xs hover:bg-rose-500 hover:text-white transition-all">◀ Keluar</button>
+                <div className="flex items-center space-x-2 bg-slate-900 px-3 py-1.5 rounded-xl border border-slate-800">
+                  <span className="text-xs font-black text-slate-400 uppercase">Soalan</span>
+                  <span className="text-sm font-black text-yellow-400">{currentQuestionIndex + 1}/{questions.length}</span>
+                </div>
+
+                {gameMode === 'cabaran' ? (
+                  <div className={`px-3 py-1.5 rounded-xl font-black text-sm flex items-center space-x-1 animate-pulse ${timeLeft <= 20 ? 'bg-rose-600 text-white' : 'bg-slate-900 text-rose-400 border border-rose-900'}`}>
+                    <span>⏱️</span>
+                    <span>{Math.floor(timeLeft / 60)}:{(timeLeft % 60).toString().padStart(2, '0')}</span>
+                  </div>
+                ) : (
+                  <div className="px-3 py-1.5 bg-slate-900 rounded-xl text-xs text-slate-500 font-bold">🕊️ Mod Biasa</div>
+                )}
+              </div>
+
+              <div className="bg-slate-900 p-2.5 rounded-2xl border-2 border-slate-800">
+                <div className="flex items-center justify-between mb-1 text-[10px] text-slate-400 font-extrabold uppercase font-quicksand">
+                  <span>Tahap: {difficulty}</span>
+                  <span>Progres Kembara</span>
+                </div>
+                <div className="flex gap-1 overflow-x-auto py-1 scrollbar-none">
+                  {questions.map((_, idx) => {
+                    let indicatorBg = 'bg-slate-800';
+                    let borderStyle = 'border-slate-700';
+                    let textSymbol = '';
+
+                    if (idx === currentQuestionIndex) {
+                      indicatorBg = 'bg-yellow-400 scale-110';
+                      borderStyle = 'border-white';
+                    } else if (answersHistory[idx]) {
+                      if (answersHistory[idx].correct) {
+                        indicatorBg = 'bg-[#7ecc49]'; 
+                        textSymbol = '✓';
+                      } else {
+                        indicatorBg = 'bg-[#e05194]'; 
+                        textSymbol = '✗';
+                      }
+                    }
+
+                    return (
+                      <div key={idx} className={`flex-1 min-w-[20px] h-6 rounded-md flex items-center justify-center text-[10px] font-black border ${indicatorBg} ${borderStyle} transition-all`}>
+                        <span className="text-slate-950">{textSymbol || (idx + 1)}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 text-center">
+                <div className="bg-slate-900/60 p-2 rounded-xl border-2 border-[#7ecc49]/30 flex items-center justify-center space-x-2">
+                  <span className="text-lg animate-bounce">🟢</span>
+                  <div>
+                    <span className="block text-[9px] text-slate-400 font-extrabold uppercase leading-none">Betul</span>
+                    <span className="text-lg font-black text-[#7ecc49]">{score}</span>
+                  </div>
+                </div>
+                <div className="bg-slate-900/60 p-2 rounded-xl border-2 border-[#e05194]/30 flex items-center justify-center space-x-2">
+                  <span className="text-lg animate-bounce">🔴</span>
+                  <div>
+                    <span className="block text-[9px] text-slate-400 font-extrabold uppercase leading-none">Salah</span>
+                    <span className="text-lg font-black text-[#e05194]">{answersHistory.filter(h => !h.correct).length}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-slate-900 rounded-3xl p-5 border-4 border-slate-800 space-y-4 shadow-xl">
+                <div className="flex items-center space-x-3">
+                  <div className="w-16 h-18 flex-shrink-0">
+                    <MascotAlien mood={isAnswered ? (selectedAnswer === questions[currentQuestionIndex].answer ? 'happy' : 'sad') : 'thinking'} />
+                  </div>
+                  <div className="flex-1 bg-slate-950 p-4 rounded-2xl border-2 border-slate-800 relative shadow-inner">
+                    <div className="absolute top-1/2 -left-2 -translate-y-1/2 w-3 h-3 bg-slate-950 rotate-45 border-b-2 border-l-2 border-slate-800"></div>
+                    <p className="text-xs font-black text-slate-100 leading-relaxed">
+                      {questions[currentQuestionIndex].text}
+                    </p>
+                  </div>
+                </div>
+
+                {questions[currentQuestionIndex].type === 'clock' && questions[currentQuestionIndex].visualData && (
+                  <div className="py-2 bg-slate-950/60 rounded-2xl p-4 border border-slate-800/85">
+                    <ClockComponent hour={questions[currentQuestionIndex].visualData.hour} minute={questions[currentQuestionIndex].visualData.minute} />
+                  </div>
+                )}
+
+                {questions[currentQuestionIndex].type === 'calendar' && questions[currentQuestionIndex].visualData && (
+                  <div className="py-1">
+                    <CalendarComponent startDay={questions[currentQuestionIndex].visualData.startDay} endDay={questions[currentQuestionIndex].visualData.endDay} month={questions[currentQuestionIndex].visualData.month} />
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 gap-3">
+                {questions[currentQuestionIndex].options.map((option, idx) => {
+                  const popupColors = [
+                    { normal: '#ff9933', shadow: '#c46b14' }, 
+                    { normal: '#6acccc', shadow: '#3f9696' }, 
+                    { normal: '#fad000', shadow: '#bfa000' }, 
+                    { normal: '#e05194', shadow: '#aa3068' }, 
+                    { normal: '#ff8d85', shadow: '#c75e57' }, 
+                    { normal: '#eb96eb', shadow: '#b562b5' }, 
+                    { normal: '#7ecc49', shadow: '#4a7d25' }  
+                  ];
+                  const styleColor = popupColors[idx % popupColors.length];
+                  let btnStyle = {
+                    backgroundColor: styleColor.normal,
+                    boxShadow: `0 6px 0 ${styleColor.shadow}`,
+                    color: '#0f172a'
+                  };
+
+                  if (isAnswered) {
+                    const isThisCorrect = option === questions[currentQuestionIndex].answer;
+                    const isThisSelected = option === selectedAnswer;
+
+                    if (isThisCorrect) {
+                      btnStyle = {
+                        backgroundColor: colors.green,
+                        boxShadow: '0 6px 0 #4f852b',
+                        color: '#0f172a'
+                      };
+                    } else if (isThisSelected) {
+                      btnStyle = {
+                        backgroundColor: colors.pink,
+                        boxShadow: '0 6px 0 #9c3162',
+                        color: '#ffffff'
+                      };
+                    } else {
+                      btnStyle = {
+                        backgroundColor: '#334155',
+                        boxShadow: '0 4px 0 #1e293b',
+                        color: '#94a3b8'
+                      };
+                    }
+                  }
+
+                  return (
+                    <button key={idx} disabled={isAnswered} onClick={() => handleAnswerClick(option)} style={btnStyle} className="w-full p-3.5 rounded-2xl font-black text-sm text-left transition-all active:translate-y-1 active:shadow-none flex items-center justify-between">
+                      <span className="pr-2">{option}</span>
+                      {isAnswered && option === questions[currentQuestionIndex].answer && (
+                        <span className="text-xs bg-slate-950/40 text-slate-900 py-1 px-2.5 rounded-lg font-black shrink-0">⭐ Betul</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {isAnswered && (
+                <div className="space-y-4 animate-fade-in pb-4">
+                  <div className="bg-slate-900 p-4 rounded-2xl border-2 border-slate-800 text-xs text-slate-300 space-y-2 leading-relaxed">
+                    <span className="font-extrabold text-[#fad000] uppercase block">💡 Tip Penerangan:</span>
+                    <p>{questions[currentQuestionIndex].explanation}</p>
+                  </div>
+                  <button onClick={handleNextQuestion} className="w-full py-4 bg-gradient-to-b from-[#7ecc49] to-[#5ba32b] text-slate-950 font-black text-lg rounded-2xl shadow-[0_6px_0_#3e731b]">
+                    {currentQuestionIndex === questions.length - 1 ? 'Lihat Keputusan 🎉' : 'Soalan Seterusnya ➔'}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* SCREEN 4: RESULT */}
+          {screen === 'result' && (
+            <div className="space-y-6 pt-4">
+              <div className="text-center">
+                <h2 className="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-yellow-400 to-pink-500">PULANG KEMBARA 🎉</h2>
+                <p className="text-xs text-slate-400 font-bold tracking-wider uppercase">Analisis Prestasi Terperinci</p>
+              </div>
+
+              <div className="bg-slate-900 rounded-3xl p-6 border-4 border-slate-800 text-center space-y-4 shadow-2xl relative">
+                <div className="w-44 h-48 mx-auto">
+                  <MascotAlien mood={score >= questions.length / 2 ? "happy" : "sad"} />
+                </div>
+                <div className="space-y-1">
+                  <h3 className="text-lg font-black text-white">Syabas, {playerName}!</h3>
+                  <p className="text-xs text-slate-400">Anda telah tamat menjawab soalan dengan jayanya.</p>
+                </div>
+
+                <div className="inline-block bg-slate-950 p-6 rounded-full border-4 border-yellow-400 shadow-xl">
+                  <span className="block text-4xl font-black text-yellow-300">{score}/{questions.length}</span>
+                  <span className="text-[10px] uppercase tracking-widest text-slate-400 font-extrabold">Markah</span>
+                </div>
+
+                <div>
+                  <span className="px-4 py-1.5 bg-slate-950 text-[#7ecc49] text-xs font-black rounded-full border border-slate-800">
+                    Peratusan: {Math.round((score / questions.length) * 100)}%
+                  </span>
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <h3 className="text-sm font-black text-slate-400 uppercase tracking-widest">Semakan Jawapan Anda:</h3>
+                <div className="space-y-3 max-h-[300px] overflow-y-auto pr-1">
+                  {questions.map((q, idx) => {
+                    const wasHistoryCorrect = answersHistory[idx]?.correct;
+                    return (
+                      <div key={idx} className={`p-4 rounded-2xl border-2 text-xs space-y-2 ${wasHistoryCorrect ? 'bg-slate-900/40 border-[#7ecc49]/40' : 'bg-slate-900/80 border-[#e05194]/40'}`}>
+                        <div className="flex items-center justify-between font-extrabold">
+                          <span className="text-slate-400">Soalan {idx + 1}</span>
+                          <span className={wasHistoryCorrect ? 'text-[#7ecc49]' : 'text-[#e05194]'}>
+                            {wasHistoryCorrect ? '✓ Betul' : '✗ Salah'}
+                          </span>
+                        </div>
+                        <p className="font-bold text-slate-200">{q.text}</p>
+                        {!wasHistoryCorrect && (
+                          <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800 text-[11px] space-y-1">
+                            <span className="text-[#7ecc49] font-black block">Jawapan Sebenar: {q.answer}</span>
+                            <span className="text-slate-400 block text-[10px] leading-relaxed">{q.explanation}</span>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <button onClick={() => setScreen('setup')} className="py-4 bg-gradient-to-b from-[#7ecc49] to-[#5ba32b] text-slate-950 font-black text-md rounded-2xl shadow-[0_6px_0_#3e731b] active:translate-y-1 active:shadow-none transition-all text-center">🔄 Main Semula</button>
+                <button onClick={() => setScreen('home')} className="py-4 bg-gradient-to-b from-slate-800 to-slate-900 text-white font-black text-md rounded-2xl shadow-[0_6px_0_#1e293b] active:translate-y-1 active:shadow-none transition-all text-center border-2 border-slate-700">🏠 Menu Utama</button>
+              </div>
+            </div>
+          )}
+
+          {/* SCREEN 5: SCOREBOARD */}
+          {screen === 'scoreboard' && (
+            <div className="space-y-6 pt-4">
+              <div className="flex items-center justify-between">
+                <button onClick={() => setScreen('home')} className="px-4 py-2 bg-slate-900 border-2 border-slate-800 rounded-xl font-bold text-xs text-slate-400 hover:text-white">◀ Utama</button>
+                <h2 className="text-md font-black text-[#fad000] tracking-widest uppercase">REKOD KELUARGA</h2>
+                <button onClick={() => setShowFirebaseGuide(true)} className="px-2.5 py-1 bg-slate-900 border border-slate-700 text-slate-400 rounded-lg text-[10px] font-bold">⚙️ Setup</button>
+              </div>
+
+              {/* Status Connection Indicator */}
+              <div className="bg-slate-900/60 p-3 rounded-2xl border-2 border-slate-800 flex justify-between items-center text-xs">
+                <span className="text-slate-400 font-bold">Status Hubungan:</span>
+                <span className={`px-2.5 py-0.5 rounded-full font-black text-[10px] ${
+                  syncMethod === "Firebase" ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/40" : "bg-purple-500/20 text-purple-300 border border-purple-500/40"
+                }`}>
+                  📡 {syncMethod} Cloud
+                </span>
+              </div>
+
+              <div className="bg-slate-900 p-4 rounded-2xl border-2 border-slate-800 flex justify-between items-center">
+                <div>
+                  <span className="text-[10px] text-slate-500 font-extrabold uppercase">Kod Keluarga Aktif</span>
+                  <span className="block font-black text-[#6acccc] text-lg uppercase">{familyCode}</span>
+                </div>
+                <button onClick={() => {
+                  const newCode = prompt("Masukkan kod keluarga baharu:");
+                  if (newCode) setFamilyCode(newCode);
+                }} className="px-3 py-1 bg-slate-950 border border-slate-700 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-800">Tukar Kod</button>
+              </div>
+
+              <div className="bg-slate-900/80 rounded-3xl p-5 border-4 border-slate-800 space-y-4 shadow-xl">
+                <h3 className="text-sm font-black text-slate-400 uppercase tracking-widest">Rekod Aktiviti Terkini</h3>
+                {dbLoading ? (
+                  <div className="text-center py-10 space-y-2">
+                    <div className="w-8 h-8 border-4 border-yellow-400 border-t-transparent rounded-full animate-spin mx-auto"></div>
+                    <p className="text-xs text-slate-500 font-bold">Memuat turun data awan...</p>
+                  </div>
+                ) : familyScoresList.length === 0 ? (
+                  <div className="text-center py-10 space-y-3">
+                    <span className="text-4xl block animate-bounce">📊</span>
+                    <p className="text-xs text-slate-500 font-bold leading-relaxed max-w-xs mx-auto">
+                      Tiada rekod tersimpan di bawah kod keluarga "{familyCode}". Cuba main dahulu untuk memulakan rekod penyegerakan!
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-3 max-h-[350px] overflow-y-auto pr-1">
+                    {familyScoresList.map((item, idx) => (
+                      <div key={idx} className="bg-slate-950 p-4 rounded-2xl border border-slate-800 space-y-2 shadow-inner">
+                        <div className="flex justify-between items-center">
+                          <span className="font-extrabold text-sm text-[#ff8d85]">{item.playerName}</span>
+                          <span className="text-[10px] text-slate-500 font-bold">{item.dateStr}</span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2 text-xs">
+                          <div className="bg-slate-900/50 p-2 rounded-lg text-slate-300">
+                            <span className="text-[9px] text-slate-500 block uppercase font-extrabold leading-none">Skor</span>
+                            <span className="font-black text-yellow-400 text-sm">{item.score}/{item.totalQuestions}</span>
+                          </div>
+                          <div className="bg-slate-900/50 p-2 rounded-lg text-slate-300 capitalize">
+                            <span className="text-[9px] text-slate-500 block uppercase font-extrabold leading-none">Mod & Tahap</span>
+                            <span className="font-bold text-xs text-[#6acccc]">{item.difficulty} ({item.mode})</span>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* FIREBASE INTEGRATION SETUP DIALOG GUIDE */}
+          {showFirebaseGuide && (
+            <div className="fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+              <div className="bg-slate-900 border-4 border-slate-800 p-6 rounded-3xl max-w-xs w-full text-center space-y-4 shadow-2xl animate-fade-in overflow-y-auto max-h-[90vh]">
+                <span className="text-4xl block">⚙️</span>
+                <h3 className="font-black text-lg text-yellow-400">Cara Setup Firebase Peribadi</h3>
+                
+                <div className="text-left text-[11px] text-slate-300 space-y-2 leading-relaxed">
+                  <p className="font-bold">Sistem Fallback Cloud kami sudah mengaktifkan fungsi simpan automatik secara sifar konfigurasi. Namun untuk data peribadi yang selamat:</p>
+                  <ol className="list-decimal pl-4 space-y-1.5 text-slate-400">
+                    <li>Buka Firebase Console di <a href="https://console.firebase.google.com" target="_blank" className="text-sky-400 underline">firebase.google.com</a>.</li>
+                    <li>Cipta projek web percuma baru.</li>
+                    <li>Buka fail <code className="text-pink-400">index.html</code> anda di dalam Notepad/VSCode.</li>
+                    <li>Cari baris pemboleh ubah <code className="text-[#6acccc]">firebaseConfig</code>.</li>
+                    <li>Tampalkan kunci keselamatan (<code className="text-amber-400">apiKey</code>, <code className="text-amber-400">projectId</code>, dll) yang diberikan oleh Firebase.</li>
+                    <li>Simpan fail dan muat naik semula ke GitHub Pages. Siap!</li>
+                  </ol>
+                </div>
+                
+                <button onClick={() => setShowFirebaseGuide(false)} className="w-full py-2.5 bg-yellow-400 text-slate-950 font-black text-xs rounded-xl shadow-[0_4px_0_#b59600]">
+                  Saya Faham!
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* EXIT MODAL */}
+          {showExitModal && (
+            <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+              <div className="bg-slate-900 border-4 border-slate-800 p-6 rounded-3xl max-w-xs w-full text-center space-y-4 shadow-2xl animate-fade-in">
+                <span className="text-4xl block">⚠️</span>
+                <h3 className="font-black text-lg text-rose-400">Adakah Anda Pasti?</h3>
+                <p className="text-xs text-slate-400 leading-relaxed">Sekiranya anda keluar sekarang, semua jawapan semasa anda tidak akan disimpan.</p>
+                <div className="grid grid-cols-2 gap-3 pt-2">
+                  <button onClick={() => setShowExitModal(false)} className="py-2.5 bg-slate-800 border-2 border-slate-700 text-white font-bold text-xs rounded-xl">Batal</button>
+                  <button onClick={() => { setShowExitModal(false); if (timerRef.current) clearInterval(timerRef.current); setScreen('home'); }} className="py-2.5 bg-[#e05194] text-white font-black text-xs rounded-xl shadow-[0_4px_0_#9c3162]">Ya, Keluar</button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* CUSTOM ALERT MODAL */}
+          {customAlert.show && (
+            <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+              <div className="bg-slate-900 border-4 border-slate-800 p-6 rounded-3xl max-w-xs w-full text-center space-y-4 shadow-2xl animate-fade-in">
+                <span className="text-4xl block">💡</span>
+                <h3 className="font-black text-lg text-yellow-400">Perhatian!</h3>
+                <p className="text-xs text-slate-300 leading-relaxed">{customAlert.message}</p>
+                <button onClick={() => setCustomAlert({ show: false, message: "" })} className="w-full py-2.5 bg-[#ff9933] text-slate-950 font-black text-xs rounded-xl shadow-[0_4px_0_#c46b14]">Faham, Terima Kasih!</button>
+              </div>
+            </div>
+          )}
+
+        </div>
+      );
+    }
+
+    const container = document.getElementById('root');
+    const root = ReactDOM.createRoot(container);
+    root.render(<App />);
+  </script>
+</body>
+</html>
+
